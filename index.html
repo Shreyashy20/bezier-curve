@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Interactive Bézier Rope</title>
+<style>
+  body {
+    margin: 0;
+    background: #0f1220;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<script>
+/* Canvas Setup */
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const P0 = vec(100, canvas.height / 2);
+const P3 = vec(canvas.width - 100, canvas.height / 2);
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  P0.y = canvas.height / 2;
+  P3.x = canvas.width - 100;
+  P3.y = canvas.height / 2;
+}
+window.addEventListener("resize", resize);
+resize();
+
+
+function vec(x, y) {
+  return { x, y };
+}
+
+function add(a, b) {
+  return vec(a.x + b.x, a.y + b.y);
+}
+
+function sub(a, b) {
+  return vec(a.x - b.x, a.y - b.y);
+}
+
+function mul(v, s) {
+  return vec(v.x * s, v.y * s);
+}
+
+function length(v) {
+  return Math.sqrt(v.x * v.x + v.y * v.y);
+}
+
+function normalize(v) {
+  const len = length(v) || 1;
+  return vec(v.x / len, v.y / len);
+}
+
+
+
+
+let P1 = vec(canvas.width * 0.3, canvas.height / 2);
+let P2 = vec(canvas.width * 0.6, canvas.height / 2);
+
+let V1 = vec(0, 0);
+let V2 = vec(0, 0);
+
+let target = vec(P1.x, P1.y);
+
+
+const k = 0.05;       
+const damping = 0.85;
+
+
+window.addEventListener("mousemove", e => {
+  target.x = e.clientX;
+  target.y = e.clientY;
+});
+
+
+function bezierPoint(t, P0, P1, P2, P3) {
+  const u = 1 - t;
+  const tt = t * t;
+  const uu = u * u;
+  const uuu = uu * u;
+  const ttt = tt * t;
+
+  let p = mul(P0, uuu);
+  p = add(p, mul(P1, 3 * uu * t));
+  p = add(p, mul(P2, 3 * u * tt));
+  p = add(p, mul(P3, ttt));
+
+  return p;
+}
+
+function bezierTangent(t, P0, P1, P2, P3) {
+  const u = 1 - t;
+
+  let term1 = mul(sub(P1, P0), 3 * u * u);
+  let term2 = mul(sub(P2, P1), 6 * u * t);
+  let term3 = mul(sub(P3, P2), 3 * t * t);
+
+  return add(add(term1, term2), term3);
+}
+
+
+function updatePhysics() {
+  
+  let a1 = sub(target, P1);
+  a1 = sub(mul(a1, k), mul(V1, damping));
+  V1 = add(V1, a1);
+  P1 = add(P1, V1);
+
+  
+  let offsetTarget = vec(
+    target.x + 120,
+    target.y
+  );
+
+  let a2 = sub(offsetTarget, P2);
+  a2 = sub(mul(a2, k), mul(V2, damping));
+  V2 = add(V2, a2);
+  P2 = add(P2, V2);
+}
+
+
+function drawControlPoint(p, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  
+  ctx.strokeStyle = "#4dd0e1";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+
+  for (let t = 0; t <= 1; t += 0.01) {
+    const p = bezierPoint(t, P0, P1, P2, P3);
+    if (t === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+
+  
+  ctx.strokeStyle = "#ffca28";
+  ctx.lineWidth = 1;
+
+  for (let t = 0; t <= 1; t += 0.1) {
+    const p = bezierPoint(t, P0, P1, P2, P3);
+    let tan = bezierTangent(t, P0, P1, P2, P3);
+    tan = normalize(tan);
+
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + tan.x * 30, p.y + tan.y * 30);
+    ctx.stroke();
+  }
+
+ 
+  drawControlPoint(P0, "#ff5252");
+  drawControlPoint(P1, "#ffffff");
+  drawControlPoint(P2, "#ffffff");
+  drawControlPoint(P3, "#ff5252");
+}
+
+
+function loop() {
+  updatePhysics();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
